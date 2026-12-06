@@ -1,5 +1,9 @@
 # Tetris 3D — Frosted Glass Edition
 
+### ▶ [**PLAY NOW — metrotechs.github.io/tetris3d**](https://metrotechs.github.io/tetris3d/)
+
+No install needed — runs instantly in your browser.
+
 A single-file 3D Tetris game built with [three.js](https://threejs.org/). Everything — HTML, CSS, JS — lives in one self-contained file (`index.html`). Open it in any modern browser and play.
 
 ## Features
