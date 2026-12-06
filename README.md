@@ -4,6 +4,8 @@
 
 No install needed — runs instantly in your browser.
 
+> 🤖 **Credits:** Game designed, built, and debugged by [Claude](https://claude.ai) (Anthropic), working with Metrotechs. Every feature, bug fix, and flourish in this repo came out of our pair sessions.
+
 A single-file 3D Tetris game built with [three.js](https://threejs.org/). Everything — HTML, CSS, JS — lives in one self-contained file (`index.html`). Open it in any modern browser and play.
 
 ## Features
