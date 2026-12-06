@@ -4,7 +4,7 @@
 
 No install needed — runs instantly in your browser.
 
-> 🤖 **Credits:** Built with Metrotechs, with hands-on design and debugging assistance from an AI coding assistant. Every feature, bug fix, and flourish came out of our pair sessions.
+> 🤖 **Credits:** Built with Metrotechs, with hands-on design and debugging assistance from [Qwen4-35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (UD-Q4_K_XL), running locally via Unsloth Studio. Every feature, bug fix, and flourish came out of our pair sessions.
 
 A single-file 3D Tetris game built with [three.js](https://threejs.org/). Everything — HTML, CSS, JS — lives in one self-contained file (`index.html`). Open it in any modern browser and play.
 
