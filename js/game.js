@@ -242,6 +242,8 @@ let dying = [];
 let cracking = [];
 let state = 'start';          // start | playing | paused | over
 let dropTimer = 0, repeatDir = 0, repeatAt = 0;
+let piecesPlaced = 0, gameStartT = 0, ppsTick = 0, bestBeforeRun = 0;
+const HS_KEY = 't3_scores';
 const keys = new Set();
 
 // ================= SYSTEM: hold, combo, theme, audio, shake, queue, touch =================
@@ -371,7 +373,7 @@ function drawHold() {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
   cv.style.opacity = holdUsed ? 0.35 : 1;
   if (!holdType) return;
-  if (typeof drawQueueCell === 'function') { drawQueueCell(g, holdType, cv.width / 2, cv.height / 2, 0.9); return; }
+  if (typeof drawQueueCell === 'function') { drawQueueCell(g, holdType, cv.width / 2, cv.height / 2, 26); return; }
   g.fillStyle = '#9fe8ff'; g.font = 'bold 22px Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(holdType, cv.width / 2, cv.height / 2);
 }
@@ -435,7 +437,7 @@ function renderFX() {
 })();
 // ================= END SYSTEM =================
 
-function ensureQ(){ while (nextQ.length < 3) nextQ.push(pullFromBag()); nextType_ = nextQ[0]; }
+function ensureQ(){ while (nextQ.length < 5) nextQ.push(pullFromBag()); nextType_ = nextQ[0]; }
 
 function resetGame() {
   // clear any leftovers from a previous game
@@ -450,10 +452,12 @@ function resetGame() {
 
   board = Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
   stackMeshes = Array.from({ length: ROWS }, () => new Array(COLS).fill(null));
+  try { bestBeforeRun = parseInt(localStorage.getItem('t3_best') || '0', 10) || 0; } catch (e) { bestBeforeRun = 0; }
   score = 0; lines = 0; level = 1; bag = []; dying = []; cracking = [];
   dropTimer = 0;
 
   ghostGroup = new THREE.Group();
+  ghostGroup.visible = !window.Settings || Settings.get('ghost');
   for (let i = 0; i < 4; i++) ghostGroup.add(makeBlock(0, true));
   scene.add(ghostGroup);
 
@@ -489,6 +493,8 @@ function collides(matrix, px, py) {
 
 function spawnPiece(_ft) {
   const type = _ft || nextQ.shift();
+  piecesPlaced++;
+  const pel = document.getElementById('pieces'); if (pel) pel.textContent = piecesPlaced;
   ensureQ();
   nextType_ = nextQ[0];
   holdUsed = false;
@@ -945,6 +951,9 @@ const dropInterval = () => Math.max(120, 1000 * Math.pow(0.82, level - 1));
 addEventListener('keydown', e => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) e.preventDefault();
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const settingsOpen = !document.getElementById('settingsScreen').classList.contains('hidden');
+  if (k === 's' || (k === 'Escape' && settingsOpen)) { if (window.toggleSettings) window.toggleSettings(); return; }
+  if (settingsOpen) return;
   if (state === 'start' && (k === 'Enter' || k === ' ')) { startGame(); return; }
   if (k === 'p' || k === 'Escape') { togglePause(); return; }
   if (k === 'r') { startGame(); return; }
@@ -952,8 +961,8 @@ addEventListener('keydown', e => {
   keys.add(k);
   if (e.repeat) return;
   switch (k) {
-    case 'ArrowLeft':  tryMove(-1); repeatDir = -1; repeatAt = performance.now() + 165; break;
-    case 'ArrowRight': tryMove(1);  repeatDir = 1;  repeatAt = performance.now() + 165; break;
+    case 'ArrowLeft':  tryMove(-1); repeatDir = -1; repeatAt = performance.now() + dasMs(); break;
+    case 'ArrowRight': tryMove(1);  repeatDir = 1;  repeatAt = performance.now() + dasMs(); break;
     case 'ArrowUp': case 'x': tryRotate(true);  break;
     case 'z': tryRotate(false); break;
     case ' ': hardDrop(); break;
@@ -969,10 +978,17 @@ addEventListener('keyup', e => {
 const scoreEl = document.getElementById('score');
 const levelEl = document.getElementById('level');
 const linesEl = document.getElementById('lines');
+const piecesEl = document.getElementById('pieces');
+const ppsEl = document.getElementById('pps');
 function updateHUD() {
   scoreEl.textContent = score;
   levelEl.textContent = level;
   linesEl.textContent = lines;
+  if (piecesEl) piecesEl.textContent = piecesPlaced;
+  if (ppsEl) {
+    const secs = (performance.now() - gameStartT) / 1000;
+    ppsEl.textContent = (state === 'playing' && secs > 1) ? (piecesPlaced / secs).toFixed(2) : '0.00';
+  }
 }
 
 function showScorePop(text) {
@@ -989,28 +1005,55 @@ function showScorePop(text) {
 }
 
 const cssColor = hex => '#' + hex.toString(16).padStart(6, '0');
-function drawPreview() {
-  const cv = document.getElementById('nextCanvas');
-  const g = cv.getContext('2d');
-  g.clearRect(0, 0, cv.width, cv.height);
-  const matrix = SHAPES[nextType_];
-  const cells = cellsOf(matrix);
+
+// draws one tetromino centered at (cx, cy) with `size`-px cells
+function drawQueueCell(g, type, cx, cy, size) {
+  const cells = cellsOf(SHAPES[type]);
   const minC = Math.min(...cells.map(c => c[0])), maxC = Math.max(...cells.map(c => c[0]));
   const minR = Math.min(...cells.map(c => c[1])), maxR = Math.max(...cells.map(c => c[1]));
-  const size = 40;
-  const ox = (cv.width - (maxC - minC + 1) * size) / 2 - minC * size;
-  const oy = (cv.height - (maxR - minR + 1) * size) / 2 - minR * size;
+  const ox = cx - ((maxC - minC + 1) * size) / 2 - minC * size;
+  const oy = cy - ((maxR - minR + 1) * size) / 2 - minR * size;
   for (const [c, r] of cells) {
     const x = ox + c * size, y = oy + r * size;
-    g.fillStyle = cssColor(COLORS[nextType_]);
+    g.fillStyle = cssColor(COLORS[type]);
     g.fillRect(x + 3, y + 3, size - 6, size - 6);
     g.fillStyle = 'rgba(255,255,255,0.25)';
-    g.fillRect(x + 3, y + 3, size - 6, 9);
+    g.fillRect(x + 3, y + 3, size - 6, Math.max(4, size * 0.2));
     g.strokeStyle = 'rgba(255,255,255,0.5)';
     g.lineWidth = 2;
     g.strokeRect(x + 4, y + 4, size - 8, size - 8);
   }
 }
+
+function drawPreview() {
+  const cv = document.getElementById('nextCanvas');
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, cv.width, cv.height);
+  const count = Math.min(window.Settings ? Settings.get('next') : 1, 3, nextQ.length);
+  const slot = cv.height / count;
+  for (let i = 0; i < count; i++) {
+    const type = nextQ[i];
+    const cells = cellsOf(SHAPES[type]);
+    const minC = Math.min(...cells.map(c => c[0])), maxC = Math.max(...cells.map(c => c[0]));
+    const minR = Math.min(...cells.map(c => c[1])), maxR = Math.max(...cells.map(c => c[1]));
+    const size = count === 1 ? 40 : count === 2 ? 34 : 30;
+    const ox = cv.width / 2 - ((maxC - minC + 1) * size) / 2 - minC * size;
+    const oy = slot * i + slot / 2 - ((maxR - minR + 1) * size) / 2 - minR * size;
+    for (const [c, r] of cells) {
+      const x = ox + c * size, y = oy + r * size;
+      g.fillStyle = cssColor(COLORS[type]);
+      g.fillRect(x + 3, y + 3, size - 6, size - 6);
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.fillRect(x + 3, y + 3, size - 6, Math.max(4, size * 0.2));
+      g.strokeStyle = 'rgba(255,255,255,0.5)';
+      g.lineWidth = 2;
+      g.strokeRect(x + 4, y + 4, size - 8, size - 8);
+    }
+  }
+}
+const dasMs = () => window.Settings ? Settings.get('das') : 165;
+const arrMs = () => window.Settings ? Settings.get('arr') : 55;
+const softMs = () => window.Settings ? Settings.get('soft') : 45;
 
 // ---------- state transitions ----------
 function startGame() {
@@ -1030,10 +1073,47 @@ function togglePause() {
     document.getElementById('pauseScreen').classList.add('hidden');
   }
 }
+// ---------- high scores ----------
+function loadScores() {
+  try { return JSON.parse(localStorage.getItem(HS_KEY) || '[]'); } catch (e) { return []; }
+}
+function renderScores() {
+  const scores = loadScores();
+  for (const id of ['scoreTable', 'scoreTableGo']) {
+    const ol = document.getElementById(id);
+    if (!ol) continue;
+    ol.innerHTML = '';
+    if (!scores.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No scores yet \u2014 be the first!'; ol.appendChild(li); continue; }
+    for (const s of scores) {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'hsName'; n.textContent = s.name;
+      const v = document.createElement('span'); v.className = 'hsScore'; v.textContent = s.score.toLocaleString();
+      li.append(n, v); ol.appendChild(li);
+    }
+  }
+}
+function saveCurrentScore() {
+  const name = (document.getElementById('nameInput').value.trim() || 'PLAYER').slice(0, 12);
+  const scores = loadScores();
+  scores.push({ name, score, level, lines, date: Date.now() });
+  scores.sort((a, b) => b.score - a.score);
+  try { localStorage.setItem(HS_KEY, JSON.stringify(scores.slice(0, 5))); } catch (e) {}
+  document.getElementById('saveScoreRow').classList.add('hidden');
+  renderScores();
+}
+document.getElementById('saveScoreBtn').addEventListener('click', saveCurrentScore);
+document.getElementById('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveCurrentScore(); e.stopPropagation(); });
+renderScores();
+
 function gameOver() {
   state = 'over';
   document.getElementById('finalScore').textContent = 'Final score: ' + score;
+  const scores = loadScores();
+  const qualifies = score > 0 && (scores.length < 5 || score > scores[scores.length - 1].score);
+  document.getElementById('saveScoreRow').classList.toggle('hidden', !qualifies);
+  renderScores();
   document.getElementById('gameOverScreen').classList.remove('hidden');
+  if (score > 0 && score > bestBeforeRun) fxTag('NEW BEST!', '#ffd23f');
 }
 
 document.getElementById('startBtn').addEventListener('click', startGame);
@@ -1064,12 +1144,14 @@ function loop(now) {
   if (state === 'playing' && piece) {
     if (repeatDir && now >= repeatAt) {
       tryMove(repeatDir);
-      repeatAt = now + 55;
+      repeatAt = now + arrMs();
     }
     const soft = keys.has('ArrowDown');
-    const interval = soft ? Math.min(45, dropInterval()) : dropInterval();
+    const interval = soft ? Math.min(softMs(), dropInterval()) : dropInterval();
     dropTimer += dt;
     if (dropTimer >= interval) { dropTimer = 0; stepDown(soft); }
+    ppsTick += dt;
+    if (ppsTick >= 1000) { ppsTick = 0; updateHUD(); }
   }
   renderer.render(scene, camera);
 }

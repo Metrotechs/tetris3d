@@ -55,3 +55,30 @@
   #scorePop { position: fixed; left: 50%; top: 26%; transform: translateX(-50%);
     font-size: 34px; font-weight: 800; color: #00f0f0; opacity: 0;
     pointer-events: none; text-shadow: 0 0 24px rgba(0,240,240,.8); z-index: 5; }
+
+/* ---- settings panel / high scores (tier 2) ---- */
+#settingsBtn, .linkish, .helpLink { background: transparent; border: 1px solid rgba(140,170,255,.25);
+  color: #8fa3c8; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; margin-top: 6px; }
+#settingsBtn:hover, .linkish:hover, .helpLink:hover { color: #fff; border-color: rgba(140,170,255,.6); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 12px 0; }
+.set-row label { font-size: 14px; }
+.set-row label span { color: #8fa3c8; font-variant-numeric: tabular-nums; }
+.set-row input[type=range] { width: 190px; accent-color: #00f0f0; }
+.set-row.toggle { justify-content: flex-start; gap: 22px; }
+.set-row.toggle label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.seg { display: inline-flex; border: 1px solid rgba(140,170,255,.3); border-radius: 8px; overflow: hidden; }
+.seg button { background: transparent; border: 0; color: #8fa3c8; padding: 5px 14px; cursor: pointer; font: inherit; }
+.seg button.on { background: rgba(0,240,240,.18); color: #00f0f0; }
+.set-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.btn.ghostbtn { background: transparent; color: #8fa3c8; border: 1px solid rgba(140,170,255,.3); }
+.scoreTable { list-style: none; margin: 12px auto 4px; padding: 0; max-width: 300px; width: 100%; }
+.scoreTable li { display: flex; justify-content: space-between; padding: 5px 10px; border-radius: 6px; font-size: 15px; color: #c7d4f2; }
+.scoreTable li:nth-child(odd) { background: rgba(140,170,255,.07); }
+.scoreTable li.me { background: rgba(0,240,240,.16); color: #00f0f0; }
+.scoreTable .hsScore { font-variant-numeric: tabular-nums; font-weight: 700; }
+.saveRow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.saveRow span { font-size: 14px; color: #ffd23f; }
+.saveRow input { background: rgba(10,14,26,.8); border: 1px solid rgba(140,170,255,.35); color: #fff;
+  border-radius: 6px; padding: 7px 10px; width: 140px; font: inherit; text-transform: uppercase; }
+.saveRow .btn.small { padding: 7px 14px; font-size: 14px; }
+#pieces, #pps { font-variant-numeric: tabular-nums; }

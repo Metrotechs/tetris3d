@@ -30,7 +30,7 @@ window.Music = (function () {
     if (!c || master) return;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 6;
-    master = c.createGain(); master.gain.value = 0.8;
+    master = c.createGain(); master.gain.value = 0.8 * (window.Settings ? (window.Settings.get('musicVol') ?? 80) / 100 : 1);
     master.connect(comp); comp.connect(c.destination);
     // one shared noise buffer reused by hats & snares
     noiseBuf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate);
@@ -116,7 +116,9 @@ window.Music = (function () {
     timer = setTimeout(schedule, TICK);
   }
 
+  let volume = ((window.Settings && window.Settings.get('musicVol')) ?? 80) / 100;
   return {
+    setVolume(v) { volume = v / 100; if (master) master.gain.value = 0.8 * volume; },
     start() {
       build();
       const c = ac();
