@@ -53,6 +53,11 @@
      Rendered in real-time 3D with three.js.</p>
   <h3 class="hsTitle">High Scores</h3>
   <ol id="scoreTable" class="scoreTable"></ol>
+  <div class="seg" id="modeSeg" style="margin:12px 0 4px">
+    <button data-m="marathon" class="on">Marathon</button>
+    <button data-m="rush">Rush &#215;2</button>
+  </div>
+  <p class="muted" id="modeHint" style="min-height:18px;margin:2px 0 8px"></p>
   <button class="btn" id="startBtn">Play</button>
   <button class="btn ghost" id="startSettingsBtn">Settings</button>
 </div>
@@ -86,6 +91,7 @@
   <div class="setRow"><label>Music volume <span id="volVal"></span></label>
     <input type="range" id="volSlider" min="0" max="100" step="5"></div>
   <div class="setRow inline">
+    <label class="chk"><input type="checkbox" id="bloomChk"> Bloom &amp; glow</label>
     <label class="chk"><input type="checkbox" id="ghostChk"> Ghost piece</label>
     <label>Next pieces</label>
     <div class="seg" id="nextSeg"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
@@ -99,8 +105,9 @@
 
 <script src="js/three.js"></script>
 <script src="js/music.js"></script>
-<script src="js/env.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/game.js"></script>
+<script src="js/env.js"></script>
+<script src="js/postfx.js"></script>
 </body>
 </html>

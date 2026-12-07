@@ -117,6 +117,17 @@ const grid = new THREE.GridHelper(80, 40, 0x1c2c55, 0x0e1730);
 grid.position.y = -ROWS/2 - 6;
 scene.add(grid);
 
+// dark polished floor just under the grid: catches the per-theme env map and
+// key-light highlights, so the neon has something glossy to sit on
+{
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(300, 300),
+    new THREE.MeshStandardMaterial({ color: 0x05070d, metalness: 0.9, roughness: 0.28, envMapIntensity: 0.7 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -ROWS/2 - 6.06;
+  scene.add(floor);
+}
+
 // ---------- block meshes ----------
 const blockGeo = new THREE.BoxGeometry(0.92, 0.92, 0.92);
 const edgeGeo  = new THREE.EdgesGeometry(blockGeo);
@@ -244,6 +255,11 @@ let state = 'start';          // start | playing | paused | over
 let dropTimer = 0, repeatDir = 0, repeatAt = 0;
 let piecesPlaced = 0, gameStartT = 0, ppsTick = 0, bestBeforeRun = 0;
 const HS_KEY = 't3_scores';
+
+// Game mode: marathon (classic ladder) or rush (starts hot, double points).
+let gameMode = 'marathon';
+try { if (localStorage.getItem('t3_mode') === 'rush') gameMode = 'rush'; } catch (e) {}
+function addScore(n) { score += n * (gameMode === 'rush' ? 2 : 1); }
 const keys = new Set();
 
 // ================= SYSTEM: hold, combo, theme, audio, shake, queue, touch =================
@@ -344,7 +360,7 @@ function applyClearScoring(cleared) {
   if (difficult) add += (back2back ? 400 : 100) * level;
   if (dsp) add += [0, 1000, 1500, 2400][Math.min(cleared, 3)] * level;
   b2b = difficult ? b2b + 1 : 0;
-  score += add;
+  addScore(add);
   const parts = [];
   if (dsp) { parts.push('T-SPIN!'); sfxTspin(); }
   if (cleared === 4) parts.push('TETRIS\n' + (back2back ? 'BACK-TO-BACK!' : '!'));
@@ -453,7 +469,7 @@ function resetGame() {
   board = Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
   stackMeshes = Array.from({ length: ROWS }, () => new Array(COLS).fill(null));
   try { bestBeforeRun = parseInt(localStorage.getItem('t3_best') || '0', 10) || 0; } catch (e) { bestBeforeRun = 0; }
-  score = 0; lines = 0; level = 1; bag = []; dying = []; cracking = [];
+  score = 0; lines = 0; level = gameMode === 'rush' ? 10 : 1; bag = []; dying = []; cracking = [];
   dropTimer = 0;
 
   ghostGroup = new THREE.Group();
@@ -563,7 +579,7 @@ function stepDown(scored) {
   lastWasRotate = false;
   if (!collides(piece.matrix, piece.x, piece.y + 1)) {
     piece.y++;
-    if (scored) { score += 1; updateHUD(); }
+    if (scored) { addScore(1); updateHUD(); }
     syncPieceMeshes(); updateGhost();
     dropTimer = 0;
     return true;
@@ -575,7 +591,7 @@ function stepDown(scored) {
 function hardDrop() {
   let d = 0;
   while (!collides(piece.matrix, piece.x, piece.y + 1)) { piece.y++; d++; }
-  score += 2 * d;
+  addScore(2 * d);
   syncPieceMeshes();
   lockPiece();
 }
@@ -601,9 +617,9 @@ function lockPiece() {
   applyClearScoring(cleared);
   if (cleared) {
     const pts = [0, 100, 300, 500, 800][cleared] * level;
-    score += pts;
+    addScore(pts);
     lines += cleared;
-    level = Math.floor(lines / 10) + 1;
+    level = Math.floor(lines / 10) + (gameMode === 'rush' ? 10 : 1);
     showScorePop('+ ' + pts);
   }
   updateHUD();
@@ -1056,6 +1072,26 @@ const arrMs = () => window.Settings ? Settings.get('arr') : 55;
 const softMs = () => window.Settings ? Settings.get('soft') : 45;
 
 // ---------- state transitions ----------
+// Mode picker on the start screen (Marathon vs Rush).
+(function wireModePicker() {
+  const seg = document.getElementById('modeSeg');
+  const hint = document.getElementById('modeHint');
+  if (!seg || !hint) return;
+  setMode(gameMode);
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.m) setMode(b.dataset.m);
+  });
+  function setMode(m) {
+    gameMode = m;
+    try { localStorage.setItem('t3_mode', m); } catch (e) {}
+    for (const b of seg.children) b.classList.toggle('on', b.dataset.m === m);
+    hint.textContent = m === 'rush'
+      ? 'Rush \u2014 starts at race speed, every point doubled.'
+      : 'Marathon \u2014 classic ladder, speed ramps every 10 lines.';
+  }
+})();
+
 function startGame() {
   document.getElementById('startScreen').classList.add('hidden');
   document.getElementById('gameOverScreen').classList.add('hidden');
@@ -1087,7 +1123,7 @@ function renderScores() {
     for (const s of scores) {
       const li = document.createElement('li');
       const n = document.createElement('span'); n.className = 'hsName'; n.textContent = s.name;
-      const v = document.createElement('span'); v.className = 'hsScore'; v.textContent = s.score.toLocaleString();
+      const v = document.createElement('span'); v.className = 'hsScore'; v.textContent = s.score.toLocaleString() + (s.mode === 'rush' ? ' \u26a1' : '');
       li.append(n, v); ol.appendChild(li);
     }
   }
@@ -1095,7 +1131,7 @@ function renderScores() {
 function saveCurrentScore() {
   const name = (document.getElementById('nameInput').value.trim() || 'PLAYER').slice(0, 12);
   const scores = loadScores();
-  scores.push({ name, score, level, lines, date: Date.now() });
+  scores.push({ name, score, level, lines, mode: gameMode, date: Date.now() });
   scores.sort((a, b) => b.score - a.score);
   try { localStorage.setItem(HS_KEY, JSON.stringify(scores.slice(0, 5))); } catch (e) {}
   document.getElementById('saveScoreRow').classList.add('hidden');
@@ -1137,9 +1173,12 @@ function loop(now) {
   animateCracking(now);
   animateDying(now);
   updateFireworks(dt);
-  camera.position.x = Math.sin(now * 0.00012) * 1.5;   // gentle sway
+  camera.position.x = Math.sin(now * 0.00012) * 1.5
+    + (Math.random() * 2 - 1) * Math.min(shakeAmp, 26) * 0.014;   // gentle sway + shake jitter
+  camera.position.z = 25.5 - Math.min(1.2, shakeAmp * 0.05);      // punch-in on big clears
   key.position.x = 2.5 + Math.sin(now * 0.00012) * 2.5; // light drifts a touch wider, so shadows glide
   camera.lookAt(0, 0, 0);
+  if (shakeAmp > 0.5) camera.rotation.z += (Math.random() * 2 - 1) * shakeAmp * 0.0009;
 
   if (state === 'playing' && piece) {
     if (repeatDir && now >= repeatAt) {
@@ -1153,6 +1192,7 @@ function loop(now) {
     ppsTick += dt;
     if (ppsTick >= 1000) { ppsTick = 0; updateHUD(); }
   }
-  renderer.render(scene, camera);
+  if (window.PostFX && PostFX.render) PostFX.render(scene, camera);
+  else renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
