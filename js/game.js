@@ -1019,6 +1019,7 @@ function startGame() {
   document.getElementById('pauseScreen').classList.add('hidden');
   resetGame();
   state = 'playing';
+  if (window.Music) window.Music.start();
 }
 function togglePause() {
   if (state === 'playing') {
